@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>In-App Browser Check</title>
+<style>
+  :root { --ok:#1a7f37; --bad:#c62828; --warn:#b26a00; --muted:#5b6470; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:#16181d; background:#f6f7f9; padding-bottom:70px; }
+  header { background:#16181d; color:#fff; padding:14px 16px; }
+  header h1 { margin:0; font-size:18px; }
+  header .who { margin-top:6px; font-size:22px; font-weight:700; }
+  header .sub { font-size:13px; color:#c9ced6; margin-top:2px; }
+  main { padding:10px 12px; }
+  .card { background:#fff; border:1px solid #e1e4e8; border-radius:10px; margin:10px 0; overflow:hidden; }
+  .card h2 { margin:0; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); padding:10px 12px 4px; }
+  .row { display:flex; justify-content:space-between; gap:10px; padding:8px 12px; border-top:1px solid #f0f1f3; align-items:center; }
+  .row:first-of-type { border-top:0; }
+  .name { flex:1; }
+  .val { font-weight:600; text-align:right; max-width:58%; word-break:break-word; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); } .muted { color:var(--muted); font-weight:400; }
+  button, .btn { font:inherit; font-size:14px; padding:7px 10px; border-radius:8px; border:1px solid #c9ced6; background:#fff; color:#16181d; text-decoration:none; display:inline-block; }
+  .ua { font:12px/1.35 ui-monospace, Menlo, monospace; padding:8px 12px 12px; word-break:break-all; color:#333; }
+  #vhbox { position:absolute; top:0; left:-9999px; width:1px; height:100vh; }
+  #dvhbox { position:absolute; top:0; left:-9999px; width:1px; height:100dvh; }
+  #sab { position:absolute; left:-9999px; padding-bottom:env(safe-area-inset-bottom); }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:#0b5cff; color:#fff; text-align:center; padding:12px; font-weight:600; }
+  input[type=file] { max-width:160px; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="vhbox"></div><div id="dvhbox"></div><div id="sab"></div>
+<header>
+  <h1>In-App Browser Check</h1>
+  <div class="who" id="who">Detecting…</div>
+  <div class="sub" id="engine"></div>
+  <div class="sub" id="stamp"></div>
+</header>
+<main>
+  <div class="card"><h2>Opened inside</h2>
+    <div class="row"><span class="name">App or browser</span><span class="val" id="app"></span></div>
+    <div class="row"><span class="name">Android WebView marker (wv)</span><span class="val" id="wv"></span></div>
+    <div class="row"><span class="name">Visits to this page in this browser</span><span class="val" id="visits"></span></div>
+    <div class="ua" id="ua"></div>
+  </div>
+
+  <div class="card"><h2>Tap tests</h2>
+    <div class="row"><span class="name">Google sign-in<br><span class="muted">opens Google's OAuth page</span></span>
+      <a class="btn" id="g" href="https://accounts.google.com/o/oauth2/v2/auth?client_id=407408718192.apps.googleusercontent.com&redirect_uri=https%3A%2F%2Fdevelopers.google.com%2Foauthplayground&response_type=code&scope=openid%20email&prompt=select_account">Sign in</a></div>
+    <div class="row"><span class="name">Pop-up (window.open)</span><span class="val" id="popupR"><button onclick="tryPopup()">Open</button></span></div>
+    <div class="row"><span class="name">New tab link (target=_blank)</span><a class="btn" href="page2.html" target="_blank" rel="opener">Open</a></div>
+    <div class="row"><span class="name">Copy to clipboard</span><span class="val" id="clipR"><button onclick="tryClip()">Copy</button></span></div>
+    <div class="row"><span class="name">File upload</span><span class="val" id="fileR"><input type="file" onchange="fileR.textContent=this.files.length? 'Picked: '+this.files[0].name : 'Nothing picked'"></span></div>
+    <div class="row"><span class="name">Download a file</span><span class="val" id="dlR"><a class="btn" href="sample.pdf" download onclick="setTimeout(()=>dlR.innerHTML+='<br><span class=muted>tapped, check what happened</span>',300)">Download</a></span></div>
+    <div class="row"><span class="name">Share sheet (navigator.share)</span><span class="val" id="shareR"></span></div>
+    <div class="row"><span class="name">Location prompt</span><span class="val" id="geoR"><button onclick="tryGeo()">Ask</button></span></div>
+    <div class="row"><span class="name">Camera prompt</span><span class="val" id="camR"><button onclick="tryCam()">Ask</button></span></div>
+  </div>
+
+  <div class="card"><h2>Feature checks</h2>
+    <div class="row"><span class="name">Passkeys (platform authenticator)</span><span class="val" id="pk"></span></div>
+    <div class="row"><span class="name">Payment Request API</span><span class="val" id="pr"></span></div>
+    <div class="row"><span class="name">Apple Pay on the web</span><span class="val" id="ap"></span></div>
+    <div class="row"><span class="name">Notifications API</span><span class="val" id="notif"></span></div>
+    <div class="row"><span class="name">Service worker</span><span class="val" id="sw"></span></div>
+    <div class="row"><span class="name">Cookies enabled</span><span class="val" id="ck"></span></div>
+  </div>
+
+  <div class="card"><h2>Screen height</h2>
+    <div class="row"><span class="name">100vh</span><span class="val" id="vh"></span></div>
+    <div class="row"><span class="name">100dvh</span><span class="val" id="dvh"></span></div>
+    <div class="row"><span class="name">window.innerHeight</span><span class="val" id="ih"></span></div>
+    <div class="row"><span class="name">Gap (100vh minus visible height)</span><span class="val" id="gap"></span></div>
+    <div class="row"><span class="name">Bottom safe area</span><span class="val" id="safe"></span></div>
+  </div>
+
+  <div class="card"><h2>Scripts added by the app</h2>
+    <div class="row"><span class="name">Extra global names on window</span><span class="val" id="globals"></span></div>
+    <div class="row"><span class="name">Script tags this page didn't add</span><span class="val" id="scripts"></span></div>
+    <div class="ua" id="globalsList"></div>
+  </div>
+</main>
+<div class="bar" id="bar">Fixed bottom bar: is this fully visible?</div>
+
+<script id="probe">
+const $ = id => document.getElementById(id);
+const ua = navigator.userAgent;
+const set = (id, text, cls) => { const e=$(id); e.textContent=text; if(cls) e.className='val '+cls; };
+$('ua').textContent = ua;
+$('stamp').textContent = 'Checked ' + new Date().toISOString().replace('T',' ').slice(0,16) + ' UTC';
+
+// Which app?
+const apps = [
+  [/Instagram/i,'Instagram'], [/FBAN|FBAV|FB_IAB/i,'Facebook'], [/musical_ly|BytedanceWebview|TikTok|trill/i,'TikTok'],
+  [/LinkedInApp/i,'LinkedIn'], [/GSA\//,'Google app (GSA)'], [/Gmail/i,'Gmail'], [/Twitter/i,'X'],
+  [/SamsungBrowser/i,'Samsung Internet'], [/EdgA|EdgiOS/i,'Edge'], [/FxiOS|Firefox/i,'Firefox'], [/CriOS/i,'Chrome (iOS)'],
+];
+let app = null; for (const [re,n] of apps) if (re.test(ua)) { app=n; break; }
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+const isAndroid = /Android/.test(ua);
+const wv = isAndroid && /; wv\)/.test(ua);
+if (!app) app = isIOS ? (/Safari\//.test(ua) && /Version\//.test(ua) ? 'Safari' : 'Unknown iOS app (no Safari token)') : (isAndroid ? (wv ? 'Unknown Android WebView' : (/Chrome\//.test(ua)?'Chrome':'Unknown')) : 'Desktop browser');
+set('app', app); set('who', app);
+set('wv', isAndroid ? (wv ? 'Yes, this is a WebView' : 'No') : 'n/a (not Android)', wv ? 'warn' : '');
+const chromeV = (ua.match(/Chrome\/([\d.]+)/)||[])[1];
+const iosV = (ua.match(/OS (\d+[_\d]*) like Mac/)||[])[1];
+$('engine').textContent = isIOS ? 'WebKit (iOS ' + (iosV||'?').replace(/_/g,'.') + ')' : (chromeV ? 'Chromium ' + chromeV : (/Firefox\//.test(ua)?'Gecko':'Unknown engine'));
+
+// Visits
+try { const k='iab-visits'; const v=(+localStorage.getItem(k)||0)+1; localStorage.setItem(k,v); set('visits', v + (v===1?' (first visit, or storage was cleared)':'')); }
+catch(e){ set('visits','localStorage blocked','bad'); }
+
+// Tap tests
+function tryPopup(){ let w=null; try{ w=window.open('page2.html?from=popup','_blank','width=400,height=400'); }catch(e){}
+  set('popupR', w ? 'Opened (got a window)' : 'Blocked (null)', w ? 'ok' : 'bad'); }
+async function tryClip(){ try{ await navigator.clipboard.writeText('in-app browser check'); set('clipR','Copied','ok'); }
+  catch(e){ set('clipR','Failed: '+(e.name||e),'bad'); } }
+if (navigator.share) { $('shareR').innerHTML='<button>Share</button>'; $('shareR').firstChild.onclick=async()=>{ try{ await navigator.share({title:'In-App Browser Check',url:location.href}); set('shareR','Share sheet opened','ok'); }catch(e){ set('shareR', e.name==='AbortError'?'Opened, then cancelled':'Failed: '+e.name, e.name==='AbortError'?'ok':'bad'); } }; }
+else set('shareR','Not available','bad');
+function tryGeo(){ if(!navigator.geolocation) return set('geoR','Not available','bad');
+  set('geoR','Asking…'); navigator.geolocation.getCurrentPosition(()=>set('geoR','Allowed','ok'), e=>set('geoR','Error: '+e.message,'bad'), {timeout:15000}); }
+async function tryCam(){ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return set('camR','Not available','bad');
+  try{ const s=await navigator.mediaDevices.getUserMedia({video:true}); s.getTracks().forEach(t=>t.stop()); set('camR','Allowed','ok'); }catch(e){ set('camR','Error: '+e.name,'bad'); } }
+
+// Feature checks
+(async()=>{
+  if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+    try { const a = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); set('pk', a?'Available':'API present, no authenticator', a?'ok':'warn'); } catch(e){ set('pk','Error: '+e.name,'bad'); }
+  } else set('pk','Not available','bad');
+})();
+set('pr', window.PaymentRequest ? 'Available' : 'Not available', window.PaymentRequest ? 'ok':'bad');
+if (window.ApplePaySession) { let c=false; try{ c=ApplePaySession.canMakePayments(); }catch(e){} set('ap', c ? 'Available' : 'API present, cannot pay', c?'ok':'warn'); }
+else set('ap', isIOS ? 'Not available' : 'n/a (not iOS)', isIOS ? 'bad' : 'muted');
+set('notif', 'Notification' in window ? 'Available' : 'Not available', 'Notification' in window ? 'ok':'warn');
+set('sw', 'serviceWorker' in navigator ? 'Available' : 'Not available', 'serviceWorker' in navigator ? 'ok':'bad');
+set('ck', navigator.cookieEnabled ? 'Yes' : 'No', navigator.cookieEnabled ? 'ok':'bad');
+
+// Screen height
+function heights(){
+  const vh=$('vhbox').getBoundingClientRect().height, dvh=$('dvhbox').getBoundingClientRect().height, ih=window.innerHeight;
+  set('vh', Math.round(vh)+' px'); set('dvh', isNaN(dvh)||dvh===0 ? 'not supported' : Math.round(dvh)+' px'); set('ih', ih+' px');
+  const g=Math.round(vh-ih); set('gap', g+' px' + (g>0?' hidden under browser bars':''), g>0?'warn':'ok');
+  set('safe', getComputedStyle($('sab')).paddingBottom);
+}
+heights(); window.addEventListener('resize', heights);
+
+// Injected globals and scripts
+const ours = new Set(['probe']);
+setTimeout(()=>{
+  const f=document.createElement('iframe'); f.style.display='none'; document.body.appendChild(f);
+  const base=new Set(Object.getOwnPropertyNames(f.contentWindow)); f.remove();
+  const mine=new Set(['$','ua','set','apps','app','isIOS','isAndroid','wv','chromeV','iosV','tryPopup','tryClip','tryGeo','tryCam','heights','ours','f','base','mine','extra','who','engine','stamp','visits','popupR','clipR','fileR','dlR','shareR','geoR','camR','pk','pr','ap','notif','sw','ck','vh','dvh','ih','gap','safe','globals','scripts','globalsList','vhbox','dvhbox','sab','bar','g','probe']);
+  const extra=Object.getOwnPropertyNames(window).filter(n=>!base.has(n)&&!mine.has(n));
+  set('globals', extra.length ? extra.length+' found' : 'None', extra.length?'warn':'ok');
+  $('globalsList').textContent = extra.length ? extra.slice(0,40).join(', ') : '';
+  const foreign=[...document.scripts].filter(s=>!ours.has(s.id));
+  set('scripts', foreign.length ? foreign.length+' found' : 'None', foreign.length?'warn':'ok');
+  if (foreign.length) $('globalsList').textContent += (extra.length?' | ':'') + 'scripts: ' + foreign.map(s=>s.src||('inline '+(s.textContent||'').slice(0,40))).join(', ');
+}, 2500);
+</script>
+</body>
+</html>

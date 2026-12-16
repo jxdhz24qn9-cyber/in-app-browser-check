@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second page</title>
+<style>body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:20px}b{font-size:20px}</style>
+</head>
+<body>
+<b>Second page opened</b>
+<p id="how"></p>
+<p id="opener"></p>
+<p><a href="index.html">Back to the check page</a></p>
+<script>
+const p=new URLSearchParams(location.search);
+document.getElementById('how').textContent = 'Opened by: ' + (p.get('from')==='popup' ? 'window.open pop-up' : 'target=_blank link');
+let o='No'; try { o = window.opener ? 'Yes, can talk back to the first page' : 'No (opener is null)'; } catch(e){ o='Blocked'; }
+document.getElementById('opener').textContent = 'window.opener: ' + o;
+</script>
+</body>
+</html>
