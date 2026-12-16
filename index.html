@@ -40,6 +40,7 @@
 <main>
   <div class="card"><h2>Opened inside</h2>
     <div class="row"><span class="name">App or browser</span><span class="val" id="app"></span></div>
+    <div class="row"><span class="name">Real engine (from features, not the user agent)</span><span class="val" id="real"></span></div>
     <div class="row"><span class="name">Android WebView marker (wv)</span><span class="val" id="wv"></span></div>
     <div class="row"><span class="name">Visits to this page in this browser</span><span class="val" id="visits"></span></div>
     <div class="ua" id="ua"></div>
@@ -107,6 +108,10 @@ const chromeV = (ua.match(/Chrome\/([\d.]+)/)||[])[1];
 const iosV = (ua.match(/OS (\d+[_\d]*) like Mac/)||[])[1];
 $('engine').textContent = isIOS ? 'WebKit (iOS ' + (iosV||'?').replace(/_/g,'.') + ')' : (chromeV ? 'Chromium ' + chromeV : (/Firefox\//.test(ua)?'Gecko':'Unknown engine'));
 
+// Real engine from features
+const realEng = ('GestureEvent' in window || 'webkitConvertPointFromNodeToPage' in window) ? 'WebKit' : (window.chrome || 'onbeforeinstallprompt' in window) ? 'Chromium' : ('mozInnerScreenX' in window ? 'Gecko' : 'Unknown');
+const claimed = $('engine').textContent.split(' ')[0];
+set('real', realEng + (claimed && realEng!=='Unknown' && claimed!==realEng ? ' (user agent says '+claimed+')' : ''), claimed && realEng!=='Unknown' && claimed!==realEng ? 'warn' : '');
 // Visits
 try { const k='iab-visits'; const v=(+localStorage.getItem(k)||0)+1; localStorage.setItem(k,v); set('visits', v + (v===1?' (first visit, or storage was cleared)':'')); }
 catch(e){ set('visits','localStorage blocked','bad'); }
@@ -150,7 +155,7 @@ const ours = new Set(['probe']);
 setTimeout(()=>{
   const f=document.createElement('iframe'); f.style.display='none'; document.body.appendChild(f);
   const base=new Set(Object.getOwnPropertyNames(f.contentWindow)); f.remove();
-  const mine=new Set(['$','ua','set','apps','app','isIOS','isAndroid','wv','chromeV','iosV','tryPopup','tryClip','tryGeo','tryCam','heights','ours','f','base','mine','extra','who','engine','stamp','visits','popupR','clipR','fileR','dlR','shareR','geoR','camR','pk','pr','ap','notif','sw','ck','vh','dvh','ih','gap','safe','globals','scripts','globalsList','vhbox','dvhbox','sab','bar','g','probe']);
+  const mine=new Set(['$','ua','set','apps','app','isIOS','isAndroid','wv','chromeV','iosV','tryPopup','tryClip','tryGeo','tryCam','heights','ours','f','base','mine','extra','who','engine','stamp','visits','popupR','clipR','fileR','dlR','shareR','geoR','camR','pk','pr','ap','notif','sw','ck','vh','dvh','ih','gap','safe','globals','scripts','globalsList','vhbox','dvhbox','sab','bar','g','probe','realEng','claimed','real']);
   const extra=Object.getOwnPropertyNames(window).filter(n=>!base.has(n)&&!mine.has(n));
   set('globals', extra.length ? extra.length+' found' : 'None', extra.length?'warn':'ok');
   $('globalsList').textContent = extra.length ? extra.slice(0,40).join(', ') : '';
