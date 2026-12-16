@@ -26,6 +26,8 @@
   #dvhbox { position:absolute; top:0; left:-9999px; width:1px; height:100dvh; }
   #sab { position:absolute; left:-9999px; padding-bottom:env(safe-area-inset-bottom); }
   .bar { position:fixed; left:0; right:0; bottom:0; background:#0b5cff; color:#fff; text-align:center; padding:12px; font-weight:600; }
+  .sum { display:grid; grid-template-columns:auto auto; gap:3px 10px; padding:6px 12px 10px; font-size:13px; }
+  .sum b { text-align:right; }
   input[type=file] { max-width:160px; font-size:12px; }
 </style>
 </head>
@@ -38,14 +40,7 @@
   <div class="sub" id="stamp"></div>
 </header>
 <main>
-  <div class="card"><h2>Opened inside</h2>
-    <div class="row"><span class="name">App or browser</span><span class="val" id="app"></span></div>
-    <div class="row"><span class="name">Real engine (from features, not the user agent)</span><span class="val" id="real"></span></div>
-    <div class="row"><span class="name">Android WebView marker (wv)</span><span class="val" id="wv"></span></div>
-    <div class="row"><span class="name">Visits to this page in this browser</span><span class="val" id="visits"></span></div>
-    <div class="ua" id="ua"></div>
-  </div>
-
+  <div class="card"><h2>Summary</h2><div id="summary" class="sum"></div></div>
   <div class="card"><h2>Tap tests</h2>
     <div class="row"><span class="name">Google sign-in<br><span class="muted">opens Google's OAuth page</span></span>
       <a class="btn" id="g" href="https://accounts.google.com/o/oauth2/v2/auth?client_id=407408718192.apps.googleusercontent.com&redirect_uri=https%3A%2F%2Fdevelopers.google.com%2Foauthplayground&response_type=code&scope=openid%20email&prompt=select_account">Sign in</a></div>
@@ -58,6 +53,14 @@
     <div class="row"><span class="name">Location prompt</span><span class="val" id="geoR"><button onclick="tryGeo()">Ask</button></span></div>
     <div class="row"><span class="name">Camera prompt</span><span class="val" id="camR"><button onclick="tryCam()">Ask</button></span></div>
   </div>
+  <div class="card"><h2>Opened inside</h2>
+    <div class="row"><span class="name">App or browser</span><span class="val" id="app"></span></div>
+    <div class="row"><span class="name">Real engine (from features, not the user agent)</span><span class="val" id="real"></span></div>
+    <div class="row"><span class="name">Android WebView marker (wv)</span><span class="val" id="wv"></span></div>
+    <div class="row"><span class="name">Visits to this page in this browser</span><span class="val" id="visits"></span></div>
+    <div class="ua" id="ua"></div>
+  </div>
+
 
   <div class="card"><h2>Feature checks</h2>
     <div class="row"><span class="name">Passkeys (platform authenticator)</span><span class="val" id="pk"></span></div>
@@ -117,10 +120,11 @@ try { const k='iab-visits'; const v=(+localStorage.getItem(k)||0)+1; localStorag
 catch(e){ set('visits','localStorage blocked','bad'); }
 
 // Tap tests
+function refreshSum(){ if(window.renderSum) renderSum(); }
 function tryPopup(){ let w=null; try{ w=window.open('page2.html?from=popup','_blank','width=400,height=400'); }catch(e){}
-  set('popupR', w ? 'Opened (got a window)' : 'Blocked (null)', w ? 'ok' : 'bad'); }
-async function tryClip(){ try{ await navigator.clipboard.writeText('in-app browser check'); set('clipR','Copied','ok'); }
-  catch(e){ set('clipR','Failed: '+(e.name||e),'bad'); } }
+  set('popupR', w ? 'Opened (got a window)' : 'Blocked (null)', w ? 'ok' : 'bad'); refreshSum(); }
+async function tryClip(){ try{ await navigator.clipboard.writeText('in-app browser check'); set('clipR','Copied','ok'); refreshSum(); }
+  catch(e){ set('clipR','Failed: '+(e.name||e),'bad'); refreshSum(); } }
 if (navigator.share) { $('shareR').innerHTML='<button>Share</button>'; $('shareR').firstChild.onclick=async()=>{ try{ await navigator.share({title:'In-App Browser Check',url:location.href}); set('shareR','Share sheet opened','ok'); }catch(e){ set('shareR', e.name==='AbortError'?'Opened, then cancelled':'Failed: '+e.name, e.name==='AbortError'?'ok':'bad'); } }; }
 else set('shareR','Not available','bad');
 function tryGeo(){ if(!navigator.geolocation) return set('geoR','Not available','bad');
@@ -155,12 +159,15 @@ const ours = new Set(['probe']);
 setTimeout(()=>{
   const f=document.createElement('iframe'); f.style.display='none'; document.body.appendChild(f);
   const base=new Set(Object.getOwnPropertyNames(f.contentWindow)); f.remove();
-  const mine=new Set(['$','ua','set','apps','app','isIOS','isAndroid','wv','chromeV','iosV','tryPopup','tryClip','tryGeo','tryCam','heights','ours','f','base','mine','extra','who','engine','stamp','visits','popupR','clipR','fileR','dlR','shareR','geoR','camR','pk','pr','ap','notif','sw','ck','vh','dvh','ih','gap','safe','globals','scripts','globalsList','vhbox','dvhbox','sab','bar','g','probe','realEng','claimed','real']);
+  const mine=new Set(['$','ua','set','apps','app','isIOS','isAndroid','wv','chromeV','iosV','tryPopup','tryClip','tryGeo','tryCam','heights','ours','f','base','mine','extra','who','engine','stamp','visits','popupR','clipR','fileR','dlR','shareR','geoR','camR','pk','pr','ap','notif','sw','ck','vh','dvh','ih','gap','safe','globals','scripts','globalsList','vhbox','dvhbox','sab','bar','g','probe','realEng','claimed','real','refreshSum','renderSum','summary']);
   const extra=Object.getOwnPropertyNames(window).filter(n=>!base.has(n)&&!mine.has(n));
   set('globals', extra.length ? extra.length+' found' : 'None', extra.length?'warn':'ok');
   $('globalsList').textContent = extra.length ? extra.slice(0,40).join(', ') : '';
   const foreign=[...document.scripts].filter(s=>!ours.has(s.id));
   set('scripts', foreign.length ? foreign.length+' found' : 'None', foreign.length?'warn':'ok');
+  window.renderSum=()=>{const S=[['Real engine','real'],['WebView (wv)','wv'],['Passkeys','pk'],['Payment Request','pr'],['Apple Pay','ap'],['Share sheet','shareR'],['Notifications','notif'],['Service worker','sw'],['100vh / visible','vh'],['Hidden under bars','gap'],['Extra globals','globals'],['Foreign scripts','scripts'],['Pop-up','popupR'],['Clipboard','clipR']];
+  $('summary').innerHTML=S.map(([n,id])=>{const e=$(id); let t=e.textContent.trim(); if(id==='vh') t=$('vh').textContent+' / '+$('ih').textContent; if(e.querySelector('button')) t='tap below'; return '<span>'+n+'</span><b class="'+(e.className||'').replace('val','')+'">'+t+'</b>';}).join('');};
+  renderSum();
   if (foreign.length) $('globalsList').textContent += (extra.length?' | ':'') + 'scripts: ' + foreign.map(s=>s.src||('inline '+(s.textContent||'').slice(0,40))).join(', ');
 }, 2500);
 </script>
